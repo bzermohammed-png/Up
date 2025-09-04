@@ -1,0 +1,171 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CUSTOMER
+  STAFF
+  OWNER
+  SUPER_ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  PREPARING
+  READY
+  DELIVERED
+  CANCELLED
+}
+
+enum MenuItemCategory {
+  DRINKS
+  FOOD
+  DESSERTS
+  APPETIZERS
+  MAIN_COURSES
+  SPECIALS
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  password  String
+  role      UserRole @default(CUSTOMER)
+  phone     String?
+  avatar    String?
+  
+  // Relations for multi-tenant system
+  restaurantId String?
+  restaurant  Restaurant? @relation(fields: [restaurantId], references: [id])
+  
+  // Staff relations
+  managedRestaurants Restaurant[] @relation("RestaurantManager")
+  
+  // Order relations (for customers)
+  orders     Order[]
+  
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  
+  @@map("users")
+}
+
+model Restaurant {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  logo        String?
+  address     String
+  phone       String
+  email       String?
+  isActive    Boolean  @default(true)
+  
+  // Owner relation
+  ownerId     String
+  owner       User     @relation("RestaurantManager", fields: [ownerId], references: [id])
+  
+  // Relations
+  tables      Table[]
+  menuItems   MenuItem[]
+  orders      Order[]
+  staff       User[]
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@map("restaurants")
+}
+
+model Table {
+  id         String   @id @default(cuid())
+  number     Int
+  qrCode     String   @unique
+  isActive   Boolean  @default(true)
+  
+  // Relations
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  
+  // Order relations
+  orders     Order[]
+  
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  
+  @@map("tables")
+}
+
+model MenuItem {
+  id          String               @id @default(cuid())
+  name        String
+  description String?
+  price       Float
+  image       String?
+  category    MenuItemCategory
+  isActive    Boolean              @default(true)
+  
+  // Relations
+  restaurantId String
+  restaurant   Restaurant           @relation(fields: [restaurantId], references: [id])
+  
+  // Order item relations
+  orderItems  OrderItem[]
+  
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  
+  @@map("menu_items")
+}
+
+model Order {
+  id         String      @id @default(cuid())
+  tableId    String
+  table      Table       @relation(fields: [tableId], references: [id])
+  
+  // Relations
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  
+  customerId  String?
+  customer    User?       @relation(fields: [customerId], references: [id])
+  
+  orderItems  OrderItem[]
+  total       Float
+  status      OrderStatus @default(PENDING)
+  notes       String?
+  
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  
+  @@map("orders")
+}
+
+model OrderItem {
+  id           String  @id @default(cuid())
+  orderId      String
+  order        Order   @relation(fields: [orderId], references: [id])
+  
+  menuItemId   String
+  menuItem     MenuItem @relation(fields: [menuItemId], references: [id])
+  
+  quantity     Int
+  price        Float
+  notes        String?
+  
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  @@map("order_items")
+}
